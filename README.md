@@ -19,12 +19,18 @@ Not every app can cast to it: only apps whose cast button lists TV-style receive
 
 The plugin installs from its ZIP:
 
-1. Get `casting-helper-<version>.zip` from a tagged pipeline's artifacts, or build it (below).
+1. Download `casting-helper-<version>.zip` from the project's **Releases** page, or build it (below).
 2. In Kiosk Satellite (on the kiosk or its remote admin): **Settings > Plugin Manager > Developer Tools >
    Install from ZIP**, pick the ZIP, then **Trust and install**.
 3. Turn the plugin on. To update, install the newer ZIP the same way.
 
 Each kiosk keeps its own IDs, including when Fleet Management copies the plugin's settings to followers.
+
+## Make a release
+
+Push a version tag, for example `git tag v0.3.1 && git push origin v0.3.1`. The pipeline runs the tests, builds
+the ZIP, stores it in the project's package registry and creates the release. The tag's version is the
+plugin's version. It needs a GitLab runner that can run Docker images.
 
 ## Build and test
 

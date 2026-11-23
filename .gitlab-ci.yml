@@ -1,28 +1,46 @@
-# Tests on every push; on a v* tag, builds the plugin ZIP and keeps it as the job artifact.
-image: eclipse-temurin:17-jdk
+# Tests run on every push. A tag like v0.3.0 also builds the plugin ZIP, stores it in this
+# project's package registry and creates a release that links to it. Needs a runner with Docker.
 
-variables:
-  ANDROID_HOME: /opt/android-sdk
-  ANDROID_PLATFORM: "35"
-
-before_script:
-  - apt-get update -qq && apt-get install -y -qq python3 unzip curl >/dev/null
-  - mkdir -p $ANDROID_HOME/cmdline-tools
-  - curl -sSLo /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-  - unzip -q /tmp/tools.zip -d $ANDROID_HOME/cmdline-tools && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
-  - yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
-  - $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-$ANDROID_PLATFORM" "build-tools;35.0.0" >/dev/null
+.android:
+  image: eclipse-temurin:17-jdk
+  variables:
+    ANDROID_HOME: /opt/android-sdk
+    ANDROID_PLATFORM: "35"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq python3 unzip curl >/dev/null
+    - mkdir -p $ANDROID_HOME/cmdline-tools
+    - curl -sSLo /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+    - unzip -q /tmp/tools.zip -d $ANDROID_HOME/cmdline-tools && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+    - yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
+    - $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-$ANDROID_PLATFORM" "build-tools;35.0.0" >/dev/null
 
 test:
+  extends: .android
+  rules:
+    - if: $CI_COMMIT_TAG == null
   script:
     - python3 tools/test.py
 
-package:
+release:
+  extends: .android
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
   script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - ZIP="casting-helper-${VERSION}.zip"
     - python3 tools/test.py
-    - python3 tools/build.py . --android-platform $ANDROID_PLATFORM --version ${CI_COMMIT_TAG#v}
+    - python3 tools/build.py . --android-platform $ANDROID_PLATFORM --version "$VERSION"
+    - PACKAGE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/casting-helper/${VERSION}/${ZIP}"
+    # Store the ZIP for good in the package registry (the job's own token, no stored secret).
+    - 'curl --fail-with-body --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "dist/${ZIP}" "${PACKAGE_URL}"'
+    # The release, with the ZIP attached as a link.
+    - |
+      cat > release.json <<JSON
+      {"tag_name": "${CI_COMMIT_TAG}", "name": "Casting Helper ${VERSION}",
+       "description": "Install: Kiosk Satellite > Settings > Plugin Manager > Developer Tools > Install from ZIP, then pick ${ZIP}.",
+       "assets": {"links": [{"name": "${ZIP}", "url": "${PACKAGE_URL}", "link_type": "package"}]}}
+      JSON
+    - 'curl --fail-with-body --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --header "Content-Type: application/json" --data @release.json "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"'
   artifacts:
     paths:
       - dist/*.zip
