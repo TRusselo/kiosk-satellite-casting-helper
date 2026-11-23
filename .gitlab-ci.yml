@@ -34,6 +34,9 @@ release:
     - PACKAGE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/casting-helper/${VERSION}/${ZIP}"
     # Store the ZIP for good in the package registry (the job's own token, no stored secret).
     - 'curl --fail-with-body --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "dist/${ZIP}" "${PACKAGE_URL}"'
+    # And as "latest": the registry serves the newest upload of a repeated file, so this address
+    # always gives the latest release.
+    - 'curl --fail-with-body --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "dist/${ZIP}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/casting-helper/latest/casting-helper.zip"'
     # The release, with the ZIP attached as a link.
     - |
       cat > release.json <<JSON

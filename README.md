@@ -19,7 +19,9 @@ Not every app can cast to it: only apps whose cast button lists TV-style receive
 
 The plugin installs from its ZIP:
 
-1. Download `casting-helper-<version>.zip` from the project's **Releases** page, or build it (below).
+1. Download the latest release from
+   https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip
+   (a particular version is on the project's **Releases** page), or build it (below).
 2. In Kiosk Satellite (on the kiosk or its remote admin): **Settings > Plugin Manager > Developer Tools >
    Install from ZIP**, pick the ZIP, then **Trust and install**.
 3. Turn the plugin on. To update, install the newer ZIP the same way.
