@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "id": "casting-helper",
+  "name": "Casting Helper",
+  "version": "0.3.0",
+  "minAndroidSdk": 24,
+  "minAppVersion": "2026.11.25",
+  "entryClass": "casthelper.CastingHelperPlugin",
+  "description": "Helps cast video and music to this kiosk from phones and computers on the same network, using the cast button in supported apps. Casts play full screen over the dashboard, and the dashboard comes back when casting stops.",
+  "author": "TRusselo",
+  "license": "MIT",
+  "capabilities": [
+    "overlay",
+    "host.read",
+    "host.control"
+  ],
+  "settings": [
+    {
+      "key": "name",
+      "type": "string",
+      "title": "Name shown to phones and computers",
+      "default": "",
+      "description": "Leave empty to use this kiosk's device name."
+    },
+    {
+      "key": "pauseForVoice",
+      "type": "boolean",
+      "title": "Pause while the assistant listens",
+      "default": true
+    },
+    {
+      "key": "idleMinutes",
+      "type": "number",
+      "title": "End a paused cast after (minutes)",
+      "default": 10,
+      "min": 1,
+      "max": 60,
+      "step": 1,
+      "unit": "min"
+    },
+    {
+      "key": "screensaverOverMusic",
+      "type": "boolean",
+      "title": "Show the screensaver over music",
+      "default": true,
+      "description": "While music is cast, the screensaver comes on as usual and the music keeps playing. Off: music keeps the screensaver away, like video."
+    },
+    {
+      "key": "uuid",
+      "type": "string",
+      "title": "Display ID",
+      "default": "",
+      "group": "Advanced",
+      "description": "Created automatically. Clear it to make phones see this kiosk as a new display."
+    },
+    {
+      "key": "screenId",
+      "type": "string",
+      "title": "Video screen ID",
+      "default": "",
+      "group": "Advanced",
+      "description": "Created automatically. Clear it to make phones see this kiosk as a new display."
+    },
+    {
+      "key": "deviceId",
+      "type": "string",
+      "title": "Sender device ID",
+      "default": "",
+      "group": "Advanced",
+      "description": "Created automatically. Clear it to make phones see this kiosk as a new display."
+    },
+    {
+      "key": "screenIdMusic",
+      "type": "string",
+      "title": "Music screen ID",
+      "default": "",
+      "group": "Advanced",
+      "description": "Created automatically. Clear it to make phones see this kiosk as a new display."
+    }
+  ],
+  "commands": []
+}

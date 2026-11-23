@@ -1,0 +1,7 @@
+933
+[[0,["c","SID0000000000001","",8]]
+,[1,["S","GSESSION000000000000000000001"]]
+,[2,["loungeStatus",{"queueId":"QUEUE","devices":"[{\"app\":\"castinghelper\",\"capabilities\":\"dsp,mic,dpa,ntb,que,mus\",\"clientName\":\"unknown\",\"experiments\":\"\",\"name\":\"Test Screen\",\"theme\":\"cl\",\"id\":\"00000000-0000-0000-0000-000000000001\",\"type\":\"LOUNGE_SCREEN\",\"hasCc\":\"true\",\"deviceInfo\":\"{\\\"brand\\\": \\\"Lenovo\\\", \\\"model\\\": \\\"SmartDisplay\\\", \\\"year\\\": 0, \\\"os\\\": \\\"Android\\\", \\\"osVersion\\\": \\\"8.1\\\", \\\"chipset\\\": \\\"\\\", \\\"clientName\\\": \\\"TVHTML5\\\", \\\"dialAdditionalDataSupportLevel\\\": \\\"unsupported\\\", \\\"mdxDialServerType\\\": \\\"MDX_DIAL_SERVER_TYPE_UNKNOWN\\\"}\",\"receiverIdentityMatchStatus\":\"IS_RECEIVER\"}]","connectionEventDetails":"{\"deviceId\":\"00000000-0000-0000-0000-000000000001\"}"}]]
+,[3,["getNowPlaying"]]
+,[4,["getDiscoveryDeviceId"]]
+]
