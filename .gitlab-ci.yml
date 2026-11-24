@@ -31,6 +31,8 @@ release:
     - ZIP="casting-helper-${VERSION}.zip"
     - python3 tools/test.py
     - python3 tools/build.py . --android-platform $ANDROID_PLATFORM --version "$VERSION"
+    # The licence and credits must travel with every copy.
+    - unzip -l "dist/${ZIP}" | grep -q " LICENSE$" && unzip -l "dist/${ZIP}" | grep -q " NOTICE$"
     - PACKAGE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/casting-helper/${VERSION}/${ZIP}"
     # Store the ZIP for good in the package registry (the job's own token, no stored secret).
     - 'curl --fail-with-body --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "dist/${ZIP}" "${PACKAGE_URL}"'

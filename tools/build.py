@@ -65,13 +65,16 @@ with tempfile.TemporaryDirectory(prefix='kiosk-plugin-') as temp:
         for file in sorted(dex.glob('*.dex')):
             add(archive, file.name, file.read_bytes())
     package = out / f"{manifest['id']}-{manifest['version']}.zip"
-    expanded = len(manifest_bytes) + jar.stat().st_size + (plugin / 'LICENSE').stat().st_size + sum(file.stat().st_size for _, file in assets)
+    # The plugin's licence, and the credits for code it builds on, travel with every copy.
+    notices = [name for name in ('LICENSE', 'NOTICE') if (plugin / name).exists()]
+    expanded = len(manifest_bytes) + jar.stat().st_size + sum((plugin / name).stat().st_size for name in notices) + sum(file.stat().st_size for _, file in assets)
     if expanded > MAX_PACKAGE_BYTES:
         raise SystemExit('Expanded plugin exceeds 4 MB')
     with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED) as archive:
         add(archive, 'kiosk-satellite-plugin.json', manifest_bytes)
         add(archive, 'plugin.jar', jar.read_bytes())
-        add(archive, 'LICENSE', (plugin / 'LICENSE').read_bytes())
+        for name in notices:
+            add(archive, name, (plugin / name).read_bytes())
         for name, file in assets:
             add(archive, name, file.read_bytes())
     if package.stat().st_size > MAX_PACKAGE_BYTES:

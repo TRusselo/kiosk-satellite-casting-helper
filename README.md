@@ -34,6 +34,9 @@ Push a version tag, for example `git tag v0.3.1 && git push origin v0.3.1`. The 
 the ZIP, stores it in the project's package registry and creates the release. The tag's version is the
 plugin's version. It needs a GitLab runner that can run Docker images.
 
+Before tagging, add the version's entry to `CHANGELOG.md`. After the release, update the public GitHub page
+(TRusselo/kiosk-satellite-casting-helper): the version in its README and the same changelog entry.
+
 ## Build and test
 
 Needs Python 3, JDK 17 or newer and an Android SDK with platform 35 and build-tools.
