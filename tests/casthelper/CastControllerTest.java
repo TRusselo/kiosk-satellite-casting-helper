@@ -94,7 +94,6 @@ public final class CastControllerTest {
         playersOwnPlaylist();
         musicAndTheScreensaver();
         badIdsAreDropped();
-        switchingAppsResetsPhones();
         System.out.println("CastControllerTest ok");
     }
 
@@ -278,7 +277,8 @@ public final class CastControllerTest {
         c.onLoungeMessage(msg("loungeStatus", "devices", devices("B")));
         assert c.active() : "ended while a phone was still connected";
         c.onLoungeMessage(msg("loungeStatus", "devices", devices()));
-        assert !c.active() && r.ended == 1;
+        c.onLoungeMessage(msg("remoteDisconnected", "id", "B"));
+        assert c.active() && r.ended == 0 : "stopped when the last phone or browser tab left";
     }
 
     static void captions() {
@@ -379,17 +379,6 @@ public final class CastControllerTest {
         CastController c = make(r, true);
         c.onLoungeMessage(msg("setPlaylist", "videoId", "bbbbbbbbbbb", "videoIds", "x'</script>,bbbbbbbbbbb", "currentIndex", "1"));
         assert r.called("queue bbbbbbbbbbb 0 0") : r.calls;
-    }
-
-    static void switchingAppsResetsPhones() {
-        Rec r = new Rec();
-        CastController c = make(r, true);
-        c.onLoungeMessage(msg("loungeStatus", "devices", devices("A")), false);
-        c.onLoungeMessage(msg("setPlaylist", "videoId", "aaaaaaaaaaa", "videoIds", "aaaaaaaaaaa"), false);
-        c.onLoungeMessage(msg("setPlaylist", "videoId", "bbbbbbbbbbb", "videoIds", "bbbbbbbbbbb"), true);
-        c.onLoungeMessage(msg("remoteConnected", "id", "B"), true);
-        c.onLoungeMessage(msg("remoteDisconnected", "id", "B"), true);
-        assert !c.active() : "the old app's phone kept the new cast alive";
     }
 
     static void shutdownAndUserClose() {

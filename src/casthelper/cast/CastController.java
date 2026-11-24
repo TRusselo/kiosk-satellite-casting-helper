@@ -4,13 +4,11 @@ package casthelper.cast;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.LongSupplier;
-import casthelper.json.Json;
 import casthelper.lounge.LoungeMessage;
 
 /**
@@ -62,7 +60,6 @@ public final class CastController {
     private long ownVolumeAt = Long.MIN_VALUE / 2;
     private double time, duration;
     private int state = IDLE;
-    private Set<String> senders = new HashSet<>();
 
     public CastController(Player player, KsControl ks, Outbox out, LongSupplier clock, Settings settings, Runnable onEnded) {
         this.player = player; this.ks = ks; this.out = out; this.clock = clock; this.settings = settings; this.onEnded = onEnded;
@@ -80,11 +77,7 @@ public final class CastController {
 
     /** fromMusic: the message came from the music app's session. */
     public void onLoungeMessage(LoungeMessage m, boolean fromMusic) {
-        if ("setPlaylist".equals(m.name)) {
-            // Another app took over: its phones are the ones that count now.
-            if (active && fromMusic != music) senders = new HashSet<>();
-            music = fromMusic;
-        }
+        if ("setPlaylist".equals(m.name)) music = fromMusic;
         Map<String, Object> a = m.args;
         switch (m.name) {
             case "setPlaylist": setPlaylist(a); break;
@@ -101,16 +94,6 @@ public final class CastController {
             case "getSubtitlesTrack": if (active) sendCaptions(); break;
             case "getNowPlaying": sendNowPlaying(); break;
             case "loungeStatus": loungeStatus(a); break;
-            case "remoteConnected": {
-                Object id = a.get("id");
-                if (id != null) { Set<String> s = new HashSet<>(senders); s.add(String.valueOf(id)); senders = s; }
-                break;
-            }
-            case "remoteDisconnected": {
-                Object id = a.get("id");
-                if (id != null) senderSet(withoutSender(String.valueOf(id)));
-                break;
-            }
             default: break;
         }
     }
@@ -223,32 +206,9 @@ public final class CastController {
         sendCaptions();
     }
 
+    /** A phone or browser joined or left. Playback carries on when they all leave, like a cast device. */
     private void loungeStatus(Map<String, Object> a) {
-        Set<String> now = new HashSet<>();
-        try {
-            Object parsed = Json.parse(String.valueOf(a.get("devices")));
-            if (parsed instanceof List) {
-                for (Object d : (List<?>) parsed) {
-                    if (d instanceof Map && "REMOTE_CONTROL".equals(((Map<?, ?>) d).get("type"))) now.add(String.valueOf(((Map<?, ?>) d).get("id")));
-                }
-            }
-        } catch (IllegalArgumentException ignored) {
-            return;
-        }
-        senderSet(now);
         if (!active) { sendNav(); sendNowPlaying(); }
-    }
-
-    private Set<String> withoutSender(String id) {
-        Set<String> s = new HashSet<>(senders);
-        s.remove(id);
-        return s;
-    }
-
-    private void senderSet(Set<String> now) {
-        boolean hadSome = !senders.isEmpty();
-        senders = now;
-        if (active && hadSome && now.isEmpty()) end();
     }
 
     private void setVolume(Map<String, Object> a) {
