@@ -50,6 +50,22 @@ public final class Ssdp {
             + "\r\n";
     }
 
+    /** A NOTIFY announcement: alive with the description's address, or byebye when stopping. */
+    public static String announcement(String ip, int port, String uuid, boolean alive) {
+        StringBuilder b = new StringBuilder("NOTIFY * HTTP/1.1\r\n")
+            .append("HOST: ").append(GROUP).append(':').append(PORT).append("\r\n")
+            .append("NT: ").append(ST).append("\r\n")
+            .append("NTS: ").append(alive ? "ssdp:alive" : "ssdp:byebye").append("\r\n")
+            .append("USN: uuid:").append(uuid).append("::").append(ST).append("\r\n");
+        if (alive) {
+            b.append("LOCATION: http://").append(ip).append(':').append(port).append("/dd.xml\r\n")
+             .append("CACHE-CONTROL: max-age=1800\r\n")
+             .append("SERVER: Linux/4.9 UPnP/1.1 CastingHelper/0.3\r\n")
+             .append("BOOTID.UPNP.ORG: 1\r\n");
+        }
+        return b.append("\r\n").toString();
+    }
+
     /** The reply to a datagram, or null when it isn't a DIAL search or there's no address. */
     public String replyFor(String datagram) {
         if (!isDialSearch(datagram)) return null;
@@ -57,11 +73,24 @@ public final class Ssdp {
         return ip == null || ip.isEmpty() ? null : response(ip, httpPort, uuid);
     }
 
+    /**
+     * Listens on the group address itself, not the wildcard: Kiosk Satellite's own DLNA renderer
+     * also listens on port 1900, and on a Lenovo display the kernel split the searches between
+     * the two sockets, so every other one went unanswered. Falls back to the wildcard.
+     */
     public synchronized void start() throws IOException {
-        MulticastSocket s = new MulticastSocket(null);
-        s.setReuseAddress(true);
-        s.bind(new InetSocketAddress(PORT));
-        s.joinGroup(InetAddress.getByName(GROUP));
+        InetAddress group = InetAddress.getByName(GROUP);
+        MulticastSocket s;
+        try {
+            s = new MulticastSocket(null);
+            s.setReuseAddress(true);
+            s.bind(new InetSocketAddress(group, PORT));
+        } catch (IOException | RuntimeException onGroup) {
+            s = new MulticastSocket(null);
+            s.setReuseAddress(true);
+            s.bind(new InetSocketAddress(PORT));
+        }
+        s.joinGroup(group);
         s.setSoTimeout(1000);
         socket = s;
         thread = new Thread(this::loop, "casthelper-ssdp");
@@ -70,6 +99,7 @@ public final class Ssdp {
     }
 
     public synchronized void stop() {
+        announce(false);
         MulticastSocket s = socket;
         socket = null;
         if (s != null) s.close();
@@ -78,11 +108,33 @@ public final class Ssdp {
         }
     }
 
+    private static final long ANNOUNCE_MS = 30_000;
+
+    /** Sends an alive or byebye announcement to the group, twice in case one is lost. */
+    private void announce(boolean alive) {
+        String ip = currentIp.get();
+        if (ip == null || ip.isEmpty()) return;
+        byte[] out = announcement(ip, httpPort, uuid, alive).getBytes(StandardCharsets.UTF_8);
+        try (DatagramSocket d = new DatagramSocket()) {
+            DatagramPacket p = new DatagramPacket(out, out.length, InetAddress.getByName(GROUP), PORT);
+            d.send(p);
+            d.send(p);
+        } catch (IOException | RuntimeException ignored) {
+            // the next announcement or search reply will do
+        }
+    }
+
     private void loop() {
         byte[] buf = new byte[2048];
+        long lastAnnounce = 0;
         while (true) {
             MulticastSocket s = socket;
             if (s == null) return;
+            long now = System.currentTimeMillis();
+            if (now - lastAnnounce >= ANNOUNCE_MS) {
+                lastAnnounce = now;
+                announce(true);
+            }
             try {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 s.receive(p);

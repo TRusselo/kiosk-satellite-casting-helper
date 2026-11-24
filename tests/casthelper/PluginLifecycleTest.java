@@ -335,8 +335,19 @@ public final class PluginLifecycleTest {
         for (int i = 0; i < 60 && !"127.0.0.1".equals(p.ipAddress()); i++) Thread.sleep(50);
         host.ip = "10.9.8.7";
         for (int i = 0; i < 80 && !"10.9.8.7".equals(p.ipAddress()); i++) Thread.sleep(100);
+        // A new address means a Wi-Fi reconnect: discovery joins the group again.
+        for (int i = 0; i < 40 && p.discoveryRestarts() == 0; i++) Thread.sleep(100);
+        int restarts = p.discoveryRestarts();
+        // So does KS reporting a network change.
+        java.util.Map<String, Object> up = new java.util.HashMap<>();
+        up.put("up", Boolean.TRUE);
+        p.onEvent("ks.device.network", up);
+        for (int i = 0; i < 40 && p.discoveryRestarts() == restarts; i++) Thread.sleep(100);
+        int afterEvent = p.discoveryRestarts();
         p.stop();
         assert "10.9.8.7".equals(p.ipAddress()) : p.ipAddress();
+        assert restarts >= 1 : "discovery wasn't restarted after the address changed";
+        assert afterEvent > restarts : "discovery wasn't restarted after a network event";
     }
 
     /** The music app takes over from the video app: the video phone is told nothing plays here now. */

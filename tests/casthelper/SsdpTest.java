@@ -27,6 +27,19 @@ public final class SsdpTest {
         assert s.replyFor(DIAL_SEARCH).contains("LOCATION: http://10.0.0.5:8008/dd.xml");
         assert s.replyFor(DIAL_SEARCH).contains("LOCATION: http://10.0.0.9:8008/dd.xml");
         assert s.replyFor("NOTIFY * HTTP/1.1\r\n\r\n") == null;
+        // Announcements: senders that listen find the kiosk even when a search reply goes missing.
+        String alive = Ssdp.announcement("10.0.0.5", 8008, "u1", true);
+        assert alive.startsWith("NOTIFY * HTTP/1.1\r\n") : alive;
+        assert alive.contains("HOST: 239.255.255.250:1900\r\n");
+        assert alive.contains("NT: urn:dial-multiscreen-org:service:dial:1\r\n");
+        assert alive.contains("NTS: ssdp:alive\r\n");
+        assert alive.contains("LOCATION: http://10.0.0.5:8008/dd.xml\r\n");
+        assert alive.contains("USN: uuid:u1::urn:dial-multiscreen-org:service:dial:1\r\n");
+        assert alive.contains("CACHE-CONTROL: max-age=1800\r\n");
+        assert alive.endsWith("\r\n\r\n");
+        String bye = Ssdp.announcement("10.0.0.5", 8008, "u1", false);
+        assert bye.contains("NTS: ssdp:byebye\r\n") && !bye.contains("LOCATION") : bye;
+        assert !Ssdp.isDialSearch(alive) : "our own announcement is not a search";
         System.out.println("SsdpTest ok");
     }
 }

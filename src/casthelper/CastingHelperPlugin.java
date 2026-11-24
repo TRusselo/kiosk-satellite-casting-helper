@@ -54,7 +54,10 @@ public final class CastingHelperPlugin implements KioskPlugin {
     private ScheduledExecutorService main;
     private MiniHttpServer http;
     private int httpPort;
-    private Ssdp ssdp;
+    private Ssdp ssdp;                 // casthelper-main only
+    private volatile int discoveryRestarts;
+
+    int discoveryRestarts() { return discoveryRestarts; }
     /** One session per sender app: "cl" the video app, "m" the music app. */
     private static final String[] THEMES = {"cl", "m"};
     private final Map<String, LoungeSession> lounges = new ConcurrentHashMap<>();
@@ -159,12 +162,7 @@ public final class CastingHelperPlugin implements KioskPlugin {
     /** On casthelper-main: name, address, discovery and the lounge. */
     private void setUp() {
         refreshDevice();
-        try {
-            ssdp = new Ssdp(this::ipAddress, httpPort, uuid);
-            ssdp.start();
-        } catch (IOException | RuntimeException e) {
-            log("Discovery didn't start: " + e.getMessage());
-        }
+        startDiscovery();
         takeMulticastLock();
         final int gen = generation.get();
         for (final String theme : THEMES) {
@@ -195,7 +193,8 @@ public final class CastingHelperPlugin implements KioskPlugin {
             case "ks.voice.state": m.execute(() -> guard(() -> controller.onVoiceState(str(payload.get("state"))))); break;
             case "ks.screensaver.state": m.execute(() -> guard(() -> controller.onScreensaver(Boolean.TRUE.equals(payload.get("active"))))); break;
             case "ks.device.volume": m.execute(() -> guard(() -> controller.onVolumeChanged())); break;
-            case "ks.device.network": m.execute(() -> guard(this::refreshDevice)); break;
+            // A reconnect can drop the discovery socket's group membership: join again.
+            case "ks.device.network": m.execute(() -> guard(() -> { refreshDevice(); restartDiscovery(); })); break;
             case "overlay.closed":
                 if (WebPlayer.KEY.equals(payload.get("key"))) m.execute(() -> guard(() -> { controller.onUserClose(); castActive = controller.active(); }));
                 break;
@@ -403,11 +402,36 @@ public final class CastingHelperPlugin implements KioskPlugin {
         Object info = call("getDeviceInfo", Collections.<String, Object>emptyMap());
         if (info instanceof Map) {
             Map<?, ?> d = (Map<?, ?>) info;
+            String before = ip;
             ip = str(d.get("ip")); // empty: use Android's own Wi-Fi address
+            // A new address means Wi-Fi reconnected (a static IP, a new lease): rejoin discovery.
+            if (!before.isEmpty() && !before.equals(ip) && ssdp != null) restartDiscovery();
             String n = str(settings.get("name")).trim();
             name = !n.isEmpty() ? n : !str(d.get("name")).isEmpty() ? str(d.get("name")) : "Kiosk Satellite";
             deviceKnown = true;
         }
+    }
+
+    /** On casthelper-main. */
+    private void startDiscovery() {
+        try {
+            Ssdp s = new Ssdp(this::ipAddress, httpPort, uuid);
+            s.start();
+            ssdp = s;
+        } catch (IOException | RuntimeException e) {
+            log("Discovery didn't start: " + e.getMessage());
+        }
+    }
+
+    /** On casthelper-main: a fresh socket, so the group membership is current. */
+    private void restartDiscovery() {
+        if (stopping) return;
+        Ssdp old = ssdp;
+        ssdp = null;
+        if (old != null) old.stop();
+        startDiscovery();
+        discoveryRestarts++;
+        log("Discovery restarted after a network change");
     }
 
     /** The address phones reached us on, else the Wi-Fi address KS reports. */
