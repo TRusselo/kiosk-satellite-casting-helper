@@ -2,6 +2,9 @@
 
 Newest first. Each release adds its entry here, and the public page gets the same entry and version.
 
+## 0.3.5
+- Fixes 0.3.4 not installing. The credits now sit inside the license file.
+
 ## 0.3.4
 - The download now includes the license and credits files.
 
