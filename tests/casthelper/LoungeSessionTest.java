@@ -104,9 +104,9 @@ public final class LoungeSessionTest {
         Rec rec = new Rec();
         LoungeSession s = session(http, store, rec);
         s.start("Kitchen", Collections.<String, String>emptyMap());
-        assert http.calls.get(0).startsWith("GET https://www.youtube.com/api/lounge/pairing/generate_screen_id") : http.calls;
-        assert http.calls.get(1).startsWith("POST https://www.youtube.com/api/lounge/pairing/get_lounge_token_batch") : http.calls;
-        assert http.calls.get(2).startsWith("POST https://www.youtube.com/api/lounge/bc/bind?") : http.calls;
+        assert http.calls.get(0).startsWith("GET " + LoungeSession.BASE + "/pairing/generate_screen_id") : http.calls;
+        assert http.calls.get(1).startsWith("POST " + LoungeSession.BASE + "/pairing/get_lounge_token_batch") : http.calls;
+        assert http.calls.get(2).startsWith("POST " + LoungeSession.BASE + "/bc/bind?") : http.calls;
         assert http.calls.get(2).contains("loungeIdToken=TOKEN") && http.calls.get(2).contains("name=Kitchen");
         assert "SCREEN1".equals(store.get("screenId"));
         assert store.get("deviceId") != null;

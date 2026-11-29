@@ -1,6 +1,6 @@
 # Kiosk Satellite – Casting Helper 🤷
 
-**Current version: 0.3.6** ([changelog](changelog.md))
+**Current version: 0.3.7** ([changelog](changelog.md))
 
 - **Y**our kiosk becomes discoverable as a casting destination.
 - **O**pen up new possibilities for remote media playback.
@@ -60,7 +60,7 @@ The ZIP is in `dist/`. Install it with **Plugin Manager > Developer Tools > Inst
 The source lives on GitLab, which mirrors to GitHub.
 
 1. Add the version's entry at the top of `changelog.md` and set **Current version** above.
-2. Commit, tag it (`git tag v0.3.6`) and push the branch and the tag to GitLab.
+2. Commit, tag it (`git tag v0.3.7`) and push the branch and the tag to GitLab.
 3. GitHub Actions builds the release that kiosks install and update from. GitLab CI also publishes the ZIP at
    https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip.
 

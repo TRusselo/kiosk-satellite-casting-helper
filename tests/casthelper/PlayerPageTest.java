@@ -15,7 +15,7 @@ public final class PlayerPageTest {
         assert PlayerPage.call("ytLoad", "x\"</script>", 0.0).equals("ytLoad(\"x\\\"<\\/script>\",0.0)") : PlayerPage.call("ytLoad", "x\"</script>", 0.0);
         String html = PlayerPage.html();
         assert html.contains("origin:'https://casting-helper.ks.invalid'") : "origin missing";
-        assert html.contains("https://www.youtube.com/iframe_api");
+        assert html.contains(PlayerPage.PLAYER_API);
         assert html.contains("CastBridge.state(") && html.contains("CastBridge.error(");
         assert html.contains("function ytLoadList(") && html.contains("function ytPlay(") && html.contains("function ytPause(") && html.contains("function ytSeek(");
         assert html.contains("cc_load_policy:0") && html.contains("function ytCaptions(") : "captions control missing";

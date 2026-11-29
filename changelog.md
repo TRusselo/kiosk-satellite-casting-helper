@@ -1,3 +1,6 @@
+# 0.3.7
+- code cleanup, no change in behaviour
+
 # 0.3.6
 - install and update straight from GitHub: Plugin Manager > Add plugin, or the install link in the README
 

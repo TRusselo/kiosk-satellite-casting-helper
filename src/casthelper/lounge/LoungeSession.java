@@ -17,8 +17,8 @@ import casthelper.json.Json;
 
 /**
  * One screen's connection to the sender service: pairing, the long-poll that brings sender
- * commands, and the messages sent back. Request shapes follow yt-cast-receiver (MIT):
- * src/lib/app/Session.ts, BindParams.ts and RPCConnection.ts.
+ * commands, and the messages sent back. Request shapes follow the MIT-licensed receiver credited
+ * in NOTICE.
  */
 public final class LoungeSession {
     public interface Store { String get(String key); void put(String key, String value); }
@@ -31,7 +31,7 @@ public final class LoungeSession {
 
     public interface Sleeper { void sleep(long ms) throws InterruptedException; }
 
-    static final String BASE = "https://www.youtube.com/api/lounge";
+    public static final String BASE = "https://www.youtube.com/api/lounge";
     static final String GENERATE_SCREEN_ID = BASE + "/pairing/generate_screen_id";
     static final String GET_LOUNGE_TOKEN_BATCH = BASE + "/pairing/get_lounge_token_batch";
     static final String REGISTER_PAIRING_CODE = BASE + "/pairing/register_pairing_code";

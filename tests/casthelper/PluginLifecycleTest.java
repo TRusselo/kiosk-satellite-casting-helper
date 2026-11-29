@@ -224,7 +224,7 @@ public final class PluginLifecycleTest {
         p.start(host, settings());
         for (int i = 0; i < 100 && (host.saved == null || str(host.saved.get("screenId")).isEmpty() || str(host.saved.get("screenIdMusic")).isEmpty()); i++) Thread.sleep(50);
         assert !str(host.saved.get("screenIdMusic")).isEmpty() : "no music screen: " + host.saved;
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + p.httpPort() + "/apps/YouTube").openConnection();
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + p.httpPort() + casthelper.dial.Dial.APP_PATH).openConnection();
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.getOutputStream().write("pairingCode=P1&theme=m".getBytes("UTF-8"));
@@ -289,7 +289,7 @@ public final class PluginLifecycleTest {
         follower.waitFor("saveSettings");
         assert !leaderUuid.equals(f.uuid()) : "the follower kept the leader's display ID";
         for (int i = 0; i < 60 && str(follower.saved.get("screenId")).equals(str(leaderSettings.get("screenId"))); i++) Thread.sleep(50);
-        assert !str(follower.saved.get("screenId")).equals(str(leaderSettings.get("screenId"))) : "the follower kept the leader's YouTube screen";
+        assert !str(follower.saved.get("screenId")).equals(str(leaderSettings.get("screenId"))) : "the follower kept the leader's screen ID";
         f.stop();
     }
 

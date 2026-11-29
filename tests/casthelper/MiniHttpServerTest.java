@@ -22,7 +22,7 @@ public final class MiniHttpServerTest {
         });
         int port = s.start();
         assert port > 0;
-        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/apps/YouTube?a=b%20c").openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/apps/Demo?a=b%20c").openConnection();
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "text/plain");
@@ -33,7 +33,7 @@ public final class MiniHttpServerTest {
             assert "hello".equals(new String(readAll(in), StandardCharsets.UTF_8));
         }
         Request r = seen.get();
-        assert "POST".equals(r.method) && "/apps/YouTube".equals(r.path) : r.method + " " + r.path;
+        assert "POST".equals(r.method) && "/apps/Demo".equals(r.path) : r.method + " " + r.path;
         assert "b c".equals(r.query.get("a")) : r.query;
         assert "x=1".equals(r.body) : r.body;
         assert "text/plain".equals(r.headers.get("content-type")) : r.headers;

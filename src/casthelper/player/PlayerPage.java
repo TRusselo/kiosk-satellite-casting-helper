@@ -8,6 +8,8 @@ import casthelper.json.Json;
 public final class PlayerPage {
     /** A made-up https origin. The embed wants one; .invalid can never resolve. */
     public static final String BASE_URL = "https://casting-helper.ks.invalid/";
+    /** The embedded player's script. */
+    public static final String PLAYER_API = "https://www.youtube.com/iframe_api";
     private static final Pattern VIDEO_ID = Pattern.compile("^[A-Za-z0-9_-]{11}$");
 
     private PlayerPage() {}
@@ -65,6 +67,6 @@ public final class PlayerPage {
             + "function ytPause(){pl.pauseVideo();}"
             + "function ytSeek(s){pl.seekTo(s,true);}"
             + "function ytCaptions(code){cc=code||'';applyCc();}"
-            + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
+            + "</script><script src='" + PLAYER_API + "'></script></body></html>";
     }
 }

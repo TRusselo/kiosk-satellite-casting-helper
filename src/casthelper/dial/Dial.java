@@ -38,10 +38,14 @@ public final class Dial {
             + "</root>\n";
     }
 
+    /** The app name phones launch. Senders look for this exact name, so it cannot change. */
+    public static final String APP = "YouTube";
+    public static final String APP_PATH = "/apps/" + APP;
+
     public static String appStatus(boolean running) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             + "<service xmlns=\"urn:dial-multiscreen-org:schemas:dial\" dialVer=\"2.1\">\n"
-            + "  <name>YouTube</name>\n"
+            + "  <name>" + APP + "</name>\n"
             + "  <options allowStop=\"true\"/>\n"
             + "  <state>" + (running ? "running" : "stopped") + "</state>\n"
             + (running ? "  <link rel=\"run\" href=\"run\"/>\n" : "")
@@ -59,16 +63,16 @@ public final class Dial {
             h.put("Application-URL", base + "/apps/");
             return new Response(200, h, deviceDescription(name, uuid));
         }
-        if ("/apps/YouTube".equals(r.path)) {
+        if (APP_PATH.equals(r.path)) {
             if ("GET".equals(r.method)) return new Response(200, h, appStatus(l.running()));
             if ("POST".equals(r.method)) {
                 l.launch(parseLaunch(r.body));
-                h.put("Location", base + "/apps/YouTube/run");
+                h.put("Location", base + APP_PATH + "/run");
                 return new Response(201, h, "");
             }
             return new Response(405, h, "");
         }
-        if ("/apps/YouTube/run".equals(r.path) && "DELETE".equals(r.method)) {
+        if ((APP_PATH + "/run").equals(r.path) && "DELETE".equals(r.method)) {
             l.stop();
             return new Response(200, h, "");
         }

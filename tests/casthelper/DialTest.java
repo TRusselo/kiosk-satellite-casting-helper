@@ -32,18 +32,18 @@ public final class DialTest {
         assert r.status == 200 : r.status;
         assert "http://10.0.0.5:8008/apps/".equals(r.headers.get("Application-URL")) : r.headers;
 
-        r = Dial.route(req("GET", "/apps/YouTube", ""), "10.0.0.5", 8008, "Kitchen", "abc", l);
-        assert r.status == 200 && r.body.contains("<state>stopped</state>") && r.body.contains("<name>YouTube</name>") : r.body;
+        r = Dial.route(req("GET", Dial.APP_PATH, ""), "10.0.0.5", 8008, "Kitchen", "abc", l);
+        assert r.status == 200 && r.body.contains("<state>stopped</state>") && r.body.contains("<name>" + Dial.APP + "</name>") : r.body;
 
-        r = Dial.route(req("POST", "/apps/YouTube", "pairingCode=p1&v=dQw4w9WgXcQ&t=12"), "10.0.0.5", 8008, "Kitchen", "abc", l);
+        r = Dial.route(req("POST", Dial.APP_PATH, "pairingCode=p1&v=dQw4w9WgXcQ&t=12"), "10.0.0.5", 8008, "Kitchen", "abc", l);
         assert r.status == 201 : r.status;
-        assert "http://10.0.0.5:8008/apps/YouTube/run".equals(r.headers.get("Location")) : r.headers;
+        assert ("http://10.0.0.5:8008" + Dial.APP_PATH + "/run").equals(r.headers.get("Location")) : r.headers;
         assert "p1".equals(l.launched.get("pairingCode")) && "dQw4w9WgXcQ".equals(l.launched.get("v")) && "12".equals(l.launched.get("t"));
 
-        r = Dial.route(req("GET", "/apps/YouTube", ""), "10.0.0.5", 8008, "Kitchen", "abc", l);
+        r = Dial.route(req("GET", Dial.APP_PATH, ""), "10.0.0.5", 8008, "Kitchen", "abc", l);
         assert r.body.contains("<state>running</state>") && r.body.contains("<link rel=\"run\" href=\"run\"/>") : r.body;
 
-        r = Dial.route(req("DELETE", "/apps/YouTube/run", ""), "10.0.0.5", 8008, "Kitchen", "abc", l);
+        r = Dial.route(req("DELETE", Dial.APP_PATH + "/run", ""), "10.0.0.5", 8008, "Kitchen", "abc", l);
         assert r.status == 200 && l.stops == 1;
 
         r = Dial.route(req("GET", "/apps/Netflix", ""), "10.0.0.5", 8008, "Kitchen", "abc", l);
