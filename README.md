@@ -1,43 +1,50 @@
-# Casting Helper for Kiosk Satellite
+# Kiosk Satellite – Casting Helper 🤷
 
-A [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) plugin that helps cast video and music to the
-kiosk from phones and computers on the same Wi-Fi, using the cast button in supported apps.
+**Current version: 0.3.6** ([changelog](changelog.md))
+
+- **Y**our kiosk becomes discoverable as a casting destination.
+- **O**pen up new possibilities for remote media playback.
+- **U**se your existing network to find available devices.
+- **T**urn your kiosk into a convenient cast endpoint.
+- **U**nlock seamless device discovery across your network.
+- **B**ring casting capabilities to your kiosk setup.
+- **E**njoy a simpler way to connect and cast.
+- ^
+
+## Installation
+
+[**Install on your kiosk**](https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/kiosk-satellite-casting-helper), or in Kiosk Satellite open **Settings > Plugin Manager > Add plugin** and paste `https://github.com/TRusselo/kiosk-satellite-casting-helper`.
+
+- review it, then **Trust and install**
+- turn on its switch
+- if the display is not a cast option, reboot the display once
+
+Kiosk Satellite checks for new versions twice a day and shows **New version** on the plugin. Tap update to review and install it.
+
+Installed from a .zip before? Remove Casting Helper first (this clears its settings), then install as above.
+
+## What it does
 
 - The kiosk shows up by name in the cast list. No pairing, no Home Assistant needed.
-- Casts play full screen over the dashboard with the player's own controls, and the dashboard comes back when
-  casting stops. Tap the screen for a ✕ in the top-left corner to stop, or press back.
-- Play, pause, seek, next, previous, the queue and volume work from the phone or computer as well.
-- Music already playing on the kiosk pauses when a cast starts. The volume goes back to where it was when the
-  cast ends, unless someone changed it with the buttons meanwhile.
+- Casts play full screen over the dashboard with the player's own controls. The dashboard comes back when casting stops. Tap the screen for a ✕ in the top-left corner, or press back.
+- Play, pause, seek, next, previous, the queue and volume work from the phone or computer.
+- Closing the app or tab that started the cast doesn't stop it.
+- Music already playing on the kiosk pauses when a cast starts. The volume goes back to where it was when the cast ends.
 - The cast pauses while the assistant listens and resumes after.
 - A paused cast ends on its own after 10 minutes (a setting).
 - Music casts can let the screensaver come on and keep playing (a setting, on by default).
 
-Not every app can cast to it: only apps whose cast button lists TV-style receivers on the network.
+Only apps whose cast button lists TV-style receivers on the network can cast to it.
 
-## Install
+## License
 
-The plugin installs from its ZIP:
+MIT, see [LICENSE](LICENSE). Credits for the work it builds on are in [NOTICE](NOTICE).
 
-1. Download the latest release from
-   https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip
-   (a particular version is on the project's **Releases** page), or build it (below).
-2. In Kiosk Satellite (on the kiosk or its remote admin): **Settings > Plugin Manager > Developer Tools >
-   Install from ZIP**, pick the ZIP, then **Trust and install**.
-3. Turn the plugin on. To update, install the newer ZIP the same way.
+[<img src="https://github.com/user-attachments/assets/2d889b1b-d810-42e5-834c-73a92b9e0966" width="25%">](https://buymeacoffee.com/hfaumogyb)
 
-Each kiosk keeps its own IDs, including when Fleet Management copies the plugin's settings to followers.
+---
 
-## Make a release
-
-Push a version tag, for example `git tag v0.3.1 && git push origin v0.3.1`. The pipeline runs the tests, builds
-the ZIP, stores it in the project's package registry and creates the release. The tag's version is the
-plugin's version. It needs a GitLab runner that can run Docker images.
-
-Before tagging, add the version's entry to `CHANGELOG.md`. After the release, update the public GitHub page
-(TRusselo/kiosk-satellite-casting-helper): the version in its README and the same changelog entry.
-
-## Build and test
+## Development
 
 Needs Python 3, JDK 17 or newer and an Android SDK with platform 35 and build-tools.
 
@@ -46,8 +53,15 @@ python3 tools/test.py
 python3 tools/build.py . --android-platform 35
 ```
 
-The ZIP is in `dist/`.
+The ZIP is in `dist/`. Install it with **Plugin Manager > Developer Tools > Install from ZIP**.
 
-## Licence
+### Make a release
 
-MIT. See `NOTICE` for the parts that come from other projects.
+The source lives on GitLab, which mirrors to GitHub.
+
+1. Add the version's entry at the top of `changelog.md` and set **Current version** above.
+2. Commit, tag it (`git tag v0.3.6`) and push the branch and the tag to GitLab.
+3. GitHub Actions builds the release that kiosks install and update from. GitLab CI also publishes the ZIP at
+   https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip.
+
+Edit on GitLab only: the mirror overwrites GitHub.
