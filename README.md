@@ -13,7 +13,9 @@
 
 ## Installation
 
-[**Install on your kiosk**](https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/kiosk-satellite-casting-helper), or in Kiosk Satellite open **Settings > Plugin Manager > Add plugin** and paste `https://github.com/TRusselo/kiosk-satellite-casting-helper`.
+[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/kiosk-satellite-casting-helper)
+
+Or in Kiosk Satellite open **Settings > Plugin Manager > Add plugin**, paste `https://github.com/TRusselo/kiosk-satellite-casting-helper` and choose **Preview**.
 
 - review it, then **Trust and install**
 - turn on its switch
