@@ -290,6 +290,7 @@ public final class CastingHelperPlugin implements KioskPlugin {
         boolean voice = !Boolean.FALSE.equals(settings.get("pauseForVoice"));
         int idle = (int) Math.max(1, num(settings.get("idleMinutes"), 10));
         boolean overMusic = !Boolean.FALSE.equals(settings.get("screensaverOverMusic"));
+        int maxHeight = casthelper.player.PlayerPage.maxHeight(str(settings.getOrDefault("maxQuality", "480p")));
         WebPlayer player = new WebPlayer(host, new WebPlayer.Callbacks() {
             public void onPlayerState(int s, double t, double d) { post(() -> controller.onPlayerState(s, t, d)); }
             public void onPlayerError(int code) { post(() -> controller.onPlayerError(code)); }
@@ -297,7 +298,7 @@ public final class CastingHelperPlugin implements KioskPlugin {
             public void onWindowVisible(boolean visible) { post(() -> controller.onWindowVisible(visible)); }
             public void onPlayerIndex(int i) { post(() -> controller.onPlayerIndex(i)); }
             public void onCaptionsShown(String code) { post(() -> controller.onCaptionsShown(code)); }
-        });
+        }, maxHeight);
         return new CastController(player, new HostKsControl(), (n, a) -> {
             LoungeSession l = lounges.get(controller != null && controller.active() ? activeTheme : replyTheme);
             if (l != null) l.send(n, a);

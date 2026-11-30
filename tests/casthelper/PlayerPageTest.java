@@ -30,6 +30,12 @@ public final class PlayerPageTest {
         assert html.contains("CastBridge.index(") : "player index not reported";
         assert PlayerPage.call("ytLoadList", java.util.Arrays.asList("dQw4w9WgXcQ", "aaaaaaaaaaa"), 1, 0.0).equals("ytLoadList([\"dQw4w9WgXcQ\",\"aaaaaaaaaaa\"],1,0.0)");
         assert PlayerPage.BASE_URL.equals("https://casting-helper.ks.invalid/");
+        // Maximum quality: the player is drawn this many pixels tall, then scaled up to fill the screen.
+        assert PlayerPage.maxHeight("480p") == 480 && PlayerPage.maxHeight("240p") == 240 && PlayerPage.maxHeight("1080p") == 1080;
+        assert PlayerPage.maxHeight("Auto") == 0 && PlayerPage.maxHeight(null) == 0 && PlayerPage.maxHeight("junk") == 0;
+        String capped = PlayerPage.html(360);
+        assert capped.contains("var MAXH=360;") && capped.contains("devicePixelRatio") && capped.contains("scale(") : "no size cap in the page";
+        assert PlayerPage.html(0).contains("var MAXH=0;") && html.contains("var MAXH=0;") : "Auto should leave the player full size";
         System.out.println("PlayerPageTest ok");
     }
 }

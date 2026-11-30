@@ -28,13 +28,32 @@ public final class PlayerPage {
         return b.append(')').toString();
     }
 
-    public static String html() {
+    /** Pixel height for a quality choice such as "480p"; 0 for Auto or anything unknown. */
+    public static int maxHeight(String quality) {
+        if (quality == null || !quality.matches("\\d{3,4}p")) return 0;
+        return Integer.parseInt(quality.substring(0, quality.length() - 1));
+    }
+
+    public static String html() { return html(0); }
+
+    /**
+     * maxHeight: the most device pixels tall the player may be (0: full screen). The player picks
+     * its stream to fit its own size, so a smaller player plays a lighter stream; it is then scaled
+     * up to fill the screen.
+     */
+    public static String html(int maxHeight) {
         String origin = BASE_URL.substring(0, BASE_URL.length() - 1);
         return "<!doctype html><html><head><meta charset=utf-8>"
             + "<meta name=viewport content='width=device-width,initial-scale=1'>"
             + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
             + "</head><body><div id=p></div><script>"
             + "var pl=null,ready=false,last=-2,cc='',idx=-1;"
+            + "var MAXH=" + Math.max(0, maxHeight) + ";"
+            + "function fit(){var d=document.getElementById('p');if(!d)return;var w=innerWidth,h=innerHeight,r=window.devicePixelRatio||1;"
+            + "var s=MAXH>0?Math.min(1,MAXH/(Math.min(w,h)*r)):1;"
+            + "d.style.width=(w*s)+'px';d.style.height=(h*s)+'px';d.style.transformOrigin='0 0';"
+            + "d.style.transform=s<1?'scale('+(1/s)+')':'';}"
+            + "window.addEventListener('resize',fit);"
             // The embed has used both module names; try both, and log what it reports.
             + "var MODS=['captions','cc'];"
             + "function ccLoad(){MODS.forEach(function(m){try{pl.loadModule(m);}catch(e){}});}"
@@ -59,7 +78,7 @@ public final class PlayerPage {
             + "onStateChange:function(e){if(e.data==1)applyCc();"
             + "try{var i=pl.getPlaylistIndex();if(i>=0&&i!=idx){idx=i;CastBridge.index(i);}}catch(x){}"
             + "CastBridge.state(e.data,pl.getCurrentTime()||0,pl.getDuration()||0);},"
-            + "onError:function(e){CastBridge.error(e.data);}}});}"
+            + "onError:function(e){CastBridge.error(e.data);}}});fit();}"
             + "setInterval(function(){if(ready&&pl.getPlayerState()==1)rep();},1000);"
             + "function ytLoadList(ids,index,start){idx=index;pl.loadPlaylist({playlist:ids,index:index,startSeconds:start});}"
             + "function ytPlayAt(i){try{if(pl.getPlaylistIndex()!=i){idx=i;pl.playVideoAt(i);}}catch(e){}}"

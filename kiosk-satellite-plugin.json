@@ -47,6 +47,21 @@
       "description": "While music is cast, the screensaver comes on as usual and the music keeps playing. Off: music keeps the screensaver away, like video."
     },
     {
+      "key": "maxQuality",
+      "type": "select",
+      "title": "Maximum video quality",
+      "options": [
+        "Auto",
+        "1080p",
+        "720p",
+        "480p",
+        "360p",
+        "240p"
+      ],
+      "default": "480p",
+      "description": "Lower it if video stutters or drops frames on this kiosk. Auto lets the player choose by screen size."
+    },
+    {
       "key": "uuid",
       "type": "string",
       "title": "Display ID",

@@ -1,6 +1,6 @@
 # Kiosk Satellite – Casting Helper 🤷
 
-**Current version: 0.3.7** ([changelog](changelog.md))
+**Current version: 0.3.8** ([changelog](changelog.md))
 
 - **Y**our kiosk becomes discoverable as a casting destination.
 - **O**pen up new possibilities for remote media playback.
@@ -34,6 +34,7 @@ Installed from a .zip before? Remove Casting Helper first (this clears its setti
 - Music already playing on the kiosk pauses when a cast starts. The volume goes back to where it was when the cast ends.
 - The cast pauses while the assistant listens and resumes after.
 - A paused cast ends on its own after 10 minutes (a setting).
+- Maximum video quality per kiosk (a setting, 480p by default). Lower it if video stutters on a slow kiosk.
 - Music casts can let the screensaver come on and keep playing (a setting, on by default).
 
 Only apps whose cast button lists TV-style receivers on the network can cast to it.
@@ -62,7 +63,7 @@ The ZIP is in `dist/`. Install it with **Plugin Manager > Developer Tools > Inst
 The source lives on GitLab, which mirrors to GitHub.
 
 1. Add the version's entry at the top of `changelog.md` and set **Current version** above.
-2. Commit, tag it (`git tag v0.3.7`) and push the branch and the tag to GitLab.
+2. Commit, tag it (`git tag v0.3.8`) and push the branch and the tag to GitLab.
 3. GitHub Actions builds the release that kiosks install and update from. GitLab CI also publishes the ZIP at
    https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip.
 

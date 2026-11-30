@@ -48,7 +48,9 @@ public final class WebPlayer implements Player {
     private WebView web;          // guarded by lock
     private boolean pageReady;    // guarded by lock
 
-    public WebPlayer(PluginHost host, Callbacks cb) { this.host = host; this.cb = cb; }
+    private final int maxHeight;  // the player's largest height in pixels, 0 for full screen
+
+    public WebPlayer(PluginHost host, Callbacks cb, int maxHeight) { this.host = host; this.cb = cb; this.maxHeight = maxHeight; }
 
     @Override public void open() {
         synchronized (lock) { pending.clear(); pageReady = false; }
@@ -162,7 +164,7 @@ public final class WebPlayer implements Player {
         root.addView(close, lp);
 
         synchronized (lock) { web = w; pageReady = false; }
-        w.loadDataWithBaseURL(PlayerPage.BASE_URL, PlayerPage.html(), "text/html", "UTF-8", null);
+        w.loadDataWithBaseURL(PlayerPage.BASE_URL, PlayerPage.html(maxHeight), "text/html", "UTF-8", null);
         return root;
     }
 

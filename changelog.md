@@ -1,3 +1,6 @@
+# 0.3.8
+- new setting: maximum video quality, per kiosk (default 480p). Lower it if video stutters on this kiosk
+
 # 0.3.7
 - code cleanup, no change in behaviour
 
