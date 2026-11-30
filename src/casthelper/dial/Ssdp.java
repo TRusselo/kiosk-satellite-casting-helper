@@ -22,10 +22,17 @@ public final class Ssdp {
     private final String uuid;
     private volatile MulticastSocket socket;
     private Thread thread;
+    private final long renewMs;
+    private final java.util.concurrent.atomic.AtomicInteger renewals = new java.util.concurrent.atomic.AtomicInteger();
 
-    public Ssdp(Supplier<String> currentIp, int httpPort, String uuid) {
-        this.currentIp = currentIp; this.httpPort = httpPort; this.uuid = uuid;
+    public Ssdp(Supplier<String> currentIp, int httpPort, String uuid) { this(currentIp, httpPort, uuid, RENEW_MS); }
+
+    public Ssdp(Supplier<String> currentIp, int httpPort, String uuid, long renewMs) {
+        this.currentIp = currentIp; this.httpPort = httpPort; this.uuid = uuid; this.renewMs = renewMs;
     }
+
+    /** How many times the socket has rejoined the group. */
+    public int renewals() { return renewals.get(); }
 
     public static boolean isDialSearch(String datagram) {
         if (datagram == null || !datagram.startsWith("M-SEARCH")) return false;
@@ -91,7 +98,7 @@ public final class Ssdp {
             s.bind(new InetSocketAddress(PORT));
         }
         s.joinGroup(group);
-        s.setSoTimeout(1000);
+        s.setSoTimeout((int) Math.max(50, Math.min(1000, renewMs / 3)));
         socket = s;
         thread = new Thread(this::loop, "casthelper-ssdp");
         thread.setDaemon(true);
@@ -109,6 +116,24 @@ public final class Ssdp {
     }
 
     private static final long ANNOUNCE_MS = 30_000;
+    /**
+     * Routers and access points with IGMP snooping forward the group only to devices that keep
+     * confirming membership. A dozing Wi-Fi device misses those checks, the router drops it and
+     * searches stop arriving (the kiosk still announces, but nobody's search reaches it).
+     * Rejoining sends a fresh membership report.
+     */
+    private static final long RENEW_MS = 60_000;
+
+    private void renew(MulticastSocket s) {
+        try {
+            InetAddress group = InetAddress.getByName(GROUP);
+            try { s.leaveGroup(group); } catch (IOException notJoined) { /* join below anyway */ }
+            s.joinGroup(group);
+            renewals.incrementAndGet();
+        } catch (IOException | RuntimeException ignored) {
+            // try again next time
+        }
+    }
 
     /** Sends an alive or byebye announcement to the group, twice in case one is lost. */
     private void announce(boolean alive) {
@@ -127,10 +152,15 @@ public final class Ssdp {
     private void loop() {
         byte[] buf = new byte[2048];
         long lastAnnounce = 0;
+        long lastRenew = System.currentTimeMillis();
         while (true) {
             MulticastSocket s = socket;
             if (s == null) return;
             long now = System.currentTimeMillis();
+            if (now - lastRenew >= renewMs) {
+                lastRenew = now;
+                renew(s);
+            }
             if (now - lastAnnounce >= ANNOUNCE_MS) {
                 lastAnnounce = now;
                 announce(true);

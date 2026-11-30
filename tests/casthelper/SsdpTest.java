@@ -40,6 +40,18 @@ public final class SsdpTest {
         String bye = Ssdp.announcement("10.0.0.5", 8008, "u1", false);
         assert bye.contains("NTS: ssdp:byebye\r\n") && !bye.contains("LOCATION") : bye;
         assert !Ssdp.isDialSearch(alive) : "our own announcement is not a search";
+        // Membership renewal: routers stop forwarding searches to a device that stops confirming it
+        // wants them, so the socket rejoins the group regularly while it runs.
+        try {
+            Ssdp live = new Ssdp(() -> "127.0.0.1", 8008, "u2", 150);
+            live.start();
+            Thread.sleep(700);
+            int renewed = live.renewals();
+            live.stop();
+            assert renewed >= 3 : "rejoined the group only " + renewed + " times";
+        } catch (java.io.IOException | InterruptedException e) {
+            throw new AssertionError(e);
+        }
         System.out.println("SsdpTest ok");
     }
 }

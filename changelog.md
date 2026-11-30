@@ -1,4 +1,5 @@
 # 0.3.8
+- kiosks stay in the cast list: they renew their network membership every minute, so routers keep passing searches to them
 - the cast list shows the kiosk's name even when it is learned late or changed in settings
 - new setting: maximum video quality, per kiosk (default 480p). Lower it if video stutters on this kiosk
 
