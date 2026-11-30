@@ -69,6 +69,9 @@ public final class LoungeSession {
 
     public String theme() { return theme; }
 
+    /** The name phones were given. */
+    public synchronized String name() { return name; }
+
     public void setSleeper(Sleeper s) { sleeper = s; }
 
     /** Pairs and binds on the calling thread, then polls on its own. Not for a plugin callback. */

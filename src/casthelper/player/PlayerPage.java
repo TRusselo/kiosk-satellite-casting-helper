@@ -9,7 +9,8 @@ public final class PlayerPage {
     /** A made-up https origin. The embed wants one; .invalid can never resolve. */
     public static final String BASE_URL = "https://casting-helper.ks.invalid/";
     /** The embedded player's script. */
-    public static final String PLAYER_API = "https://www.youtube.com/iframe_api";
+    public static final String PLAYER_ORIGIN = "https://www.youtube.com";
+    public static final String PLAYER_API = PLAYER_ORIGIN + "/iframe_api";
     private static final Pattern VIDEO_ID = Pattern.compile("^[A-Za-z0-9_-]{11}$");
 
     private PlayerPage() {}

@@ -61,6 +61,7 @@ public final class CastingHelperPlugin implements KioskPlugin {
     /** One session per sender app: "cl" the video app, "m" the music app. */
     private static final String[] THEMES = {"cl", "m"};
     private final Map<String, LoungeSession> lounges = new ConcurrentHashMap<>();
+    private final Map<String, String> loungeNames = new ConcurrentHashMap<>(); // the name each screen told phones
     private final Map<String, String> pendingPairingCodes = new ConcurrentHashMap<>();
     private final java.util.List<Thread> loungeStarters = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile String activeTheme = "cl";   // the app whose cast is on screen
@@ -155,6 +156,7 @@ public final class CastingHelperPlugin implements KioskPlugin {
             // Not known yet after a restart, and now and then in case the Wi-Fi address changed.
             if (!deviceKnown || ++ticks % Math.max(1, deviceRefreshTicks) == 0) refreshDevice();
             if (castActive) controller.tick();
+            else renameScreens();
         }), TICK_MS, TICK_MS, TimeUnit.MILLISECONDS);
         host.status("Waiting for a cast", false);
     }
@@ -178,7 +180,7 @@ public final class CastingHelperPlugin implements KioskPlugin {
         ScheduledExecutorService m = main;
         if (m != null) m.execute(() -> guard(() -> {
             refreshDevice();
-            if (!controller.active()) controller = newController();
+            if (!controller.active()) { controller = newController(); renameScreens(); }
         }));
     }
 
@@ -334,6 +336,27 @@ public final class CastingHelperPlugin implements KioskPlugin {
         @Override public boolean running() { return castActive; }
     };
 
+    /**
+     * On casthelper-main, between casts. Phones learn the name when a screen connects, so a name
+     * learned late (KS slow to answer at boot) or changed in settings needs the screen to connect again.
+     */
+    private void renameScreens() {
+        if (stopping || !deviceKnown) return;
+        final int gen = generation.get();
+        for (final String theme : THEMES) {
+            String told = loungeNames.get(theme);
+            if (told == null || told.equals(name)) continue;
+            final LoungeSession old;
+            synchronized (lounges) { old = lounges.remove(theme); loungeNames.remove(theme); }
+            if (old == null) continue;
+            log("Telling phones the new name: " + name);
+            Thread t = new Thread(() -> { old.stop(); startLounge(theme, gen); }, "casthelper-lounge-rename-" + theme);
+            t.setDaemon(true);
+            loungeStarters.add(t);
+            t.start();
+        }
+    }
+
     /** Background thread: connect to the lounge, retrying with backoff until it works or we stop. */
     private void startLounge(final String theme, final int gen) {
         final boolean music = "m".equals(theme);
@@ -377,6 +400,7 @@ public final class CastingHelperPlugin implements KioskPlugin {
                 synchronized (lounges) {
                     if (stopping || gen != generation.get()) { l.stop(); return; }
                     lounges.put(theme, l);
+                    loungeNames.put(theme, l.name());
                 }
                 String code = pendingPairingCodes.remove(theme);
                 if (code != null) l.pair(code);

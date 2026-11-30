@@ -52,6 +52,21 @@ public final class WebPlayer implements Player {
 
     public WebPlayer(PluginHost host, Callbacks cb, int maxHeight) { this.host = host; this.cb = cb; this.maxHeight = maxHeight; }
 
+    /**
+     * The player remembers a quality picked in its own menu (in its web storage, which outlives the
+     * plugin) and that choice beats the size cap. Forget it, so the cap holds. Both origins: the
+     * embed's storage may be kept under the player's site or under the page that embeds it.
+     */
+    private static void forgetChosenQuality() {
+        try {
+            android.webkit.WebStorage ws = android.webkit.WebStorage.getInstance();
+            ws.deleteOrigin(PlayerPage.PLAYER_ORIGIN);
+            ws.deleteOrigin(PlayerPage.BASE_URL.substring(0, PlayerPage.BASE_URL.length() - 1));
+        } catch (RuntimeException ignored) {
+            // the cap still applies to the player's automatic choice
+        }
+    }
+
     @Override public void open() {
         synchronized (lock) { pending.clear(); pageReady = false; }
         OverlaySpec spec = OverlaySpec.fullScreen().closeOnBack(true);
@@ -164,6 +179,7 @@ public final class WebPlayer implements Player {
         root.addView(close, lp);
 
         synchronized (lock) { web = w; pageReady = false; }
+        if (maxHeight > 0) forgetChosenQuality();
         w.loadDataWithBaseURL(PlayerPage.BASE_URL, PlayerPage.html(maxHeight), "text/html", "UTF-8", null);
         return root;
     }

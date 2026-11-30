@@ -90,6 +90,7 @@ public final class PluginLifecycleTest {
             }
         }
         final java.util.concurrent.atomic.AtomicInteger screens = new java.util.concurrent.atomic.AtomicInteger();
+        final List<String> binds = Collections.synchronizedList(new ArrayList<String>());
         final List<Map<String, String>> pairings = Collections.synchronizedList(new ArrayList<Map<String, String>>());
         public Response get(String url) { return new Response(200, "SCREEN" + screens.incrementAndGet()); }
         public Response post(String url, Map<String, String> form) {
@@ -106,7 +107,7 @@ public final class PluginLifecycleTest {
                 return new Response(200, "{\"screens\":[{\"loungeToken\":\"TOKEN\"}]}");
             }
             if (form.containsKey("req0__sc")) sent.add((url.contains("theme=m") ? "m " : "cl ") + form.get("req0__sc") + (form.containsKey("req0_videoId") ? " " + form.get("req0_videoId") : ""));
-            if (url.contains("bc/bind") && "0".equals(form.get("count"))) return new Response(200, fixture);
+            if (url.contains("bc/bind") && "0".equals(form.get("count"))) { binds.add(url); return new Response(200, fixture); }
             if (url.contains("register_pairing_code")) pairings.add(new HashMap<>(form));
             return new Response(200, "");
         }
@@ -155,6 +156,7 @@ public final class PluginLifecycleTest {
         musicLaunchPairsTheMusicScreen();
         aLateStarterDoesNotLeaveASessionBehind();
         followsANewAddress();
+        phonesSeeANameChange();
         theOtherAppTakingOverIsToldToTheFirst();
         volumeComesBackWhenTurnedOffMidCast();
         idsCopiedFromAnotherKioskAreRenewed();
@@ -213,6 +215,22 @@ public final class PluginLifecycleTest {
         for (int i = 0; i < 80 && !"Kitchen".equals(p.deviceName()); i++) Thread.sleep(100);
         assert "Kitchen".equals(p.deviceName()) : "name never learned: " + p.deviceName();
         assert "127.0.0.1".equals(p.ipAddress()) : p.ipAddress();
+        p.stop();
+    }
+
+    /** A name learned or changed after the screens connected reaches phones: they connect again with it. */
+    static void phonesSeeANameChange() throws Exception {
+        Host host = new Host();
+        FakeLounge lounge = new FakeLounge(false);
+        CastingHelperPlugin p = new CastingHelperPlugin(lounge);
+        p.start(host, settings());
+        for (int i = 0; i < 100 && lounge.binds.size() < 2; i++) Thread.sleep(50);
+        assert lounge.binds.size() == 2 && lounge.binds.get(0).contains("name=Kitchen") : lounge.binds;
+        Map<String, Object> renamed = settings();
+        renamed.put("name", "Den");
+        p.configure(renamed);
+        for (int i = 0; i < 100 && lounge.binds.size() < 4; i++) Thread.sleep(50);
+        assert lounge.binds.size() >= 4 && lounge.binds.get(lounge.binds.size() - 1).contains("name=Den") : "phones still see the old name: " + lounge.binds;
         p.stop();
     }
 
