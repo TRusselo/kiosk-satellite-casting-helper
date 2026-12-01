@@ -11,6 +11,9 @@
 - **E**njoy a simpler way to connect and cast.
 - ^
 
+<img width="400" height="164" alt="fight club" src="https://github.com/user-attachments/assets/0bcbf7ad-f1e0-46a3-ae24-95fd8cd28101" />
+
+
 ## Installation
 
 [![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/kiosk-satellite-casting-helper)
