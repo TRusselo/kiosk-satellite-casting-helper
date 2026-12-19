@@ -32,22 +32,25 @@ public final class LoungeSession {
     public interface Sleeper { void sleep(long ms) throws InterruptedException; }
 
     public static final String BASE = "https://www.youtube.com/api/lounge";
-    static final String GENERATE_SCREEN_ID = BASE + "/pairing/generate_screen_id";
+    static final String GENERATE_SCREEN_ID = BASE + "/pairing/generate_screen_id?enable_screen_id_secret_generation=true";
     static final String GET_LOUNGE_TOKEN_BATCH = BASE + "/pairing/get_lounge_token_batch";
     static final String REGISTER_PAIRING_CODE = BASE + "/pairing/register_pairing_code";
     static final String BIND = BASE + "/bc/bind";
     static final String APP = "castinghelper";
     private static final long MAX_BACKOFF_MS = 30_000;
+    private static final long SCREEN_RESET_COOLDOWN_MS = 10 * 60_000L;
 
     private final LoungeHttp http;
     private final Store store;
     private final Listener listener;
     private final String theme;            // "cl" video app, "m" music app
     private final String screenKey;
+    private final String secretKey;
     private final Random random = new Random();
     private volatile Sleeper sleeper = Thread::sleep;
 
-    private String name, screenId, deviceId, token, sid, gsessionid;
+    private String name, screenId, screenIdSecret, deviceId, token, sid, gsessionid;
+    private long lastScreenResetMs = Long.MIN_VALUE / 2;
     private long rid, aid = 3, ofs;
     private volatile boolean stopped;
     private volatile LoungeHttp.Stream stream;
@@ -65,6 +68,7 @@ public final class LoungeSession {
         this.http = http; this.store = store; this.listener = listener;
         this.theme = theme;
         this.screenKey = "m".equals(theme) ? "screenIdMusic" : "screenId";
+        this.secretKey = "m".equals(theme) ? "screenIdMusicSecret" : "screenIdSecret";
     }
 
     public String theme() { return theme; }
@@ -76,15 +80,17 @@ public final class LoungeSession {
 
     /** Pairs and binds on the calling thread, then polls on its own. Not for a plugin callback. */
     public void start(String deviceName, Map<String, String> launch) throws IOException {
+        boolean fromStore = false;
         synchronized (this) {
             name = deviceName;
             rid = 41000 + random.nextInt(9000);
-            screenId = store.get(screenKey);
-            if (screenId == null || screenId.isEmpty()) {
-                LoungeHttp.Response r = http.get(GENERATE_SCREEN_ID);
-                if (r.status != 200 || r.body.trim().isEmpty()) throw new IOException("no screen id (HTTP " + r.status + ")");
-                screenId = r.body.trim();
-                store.put(screenKey, screenId);
+            String savedId = store.get(screenKey);
+            String savedSecret = store.get(secretKey);
+            // A screen ID saved without its secret is refused at bind (HTTP 403): replace it.
+            if (savedId != null && !savedId.isEmpty() && savedSecret != null && !savedSecret.isEmpty()) {
+                screenId = savedId;
+                screenIdSecret = savedSecret;
+                fromStore = true;
             }
             deviceId = store.get("deviceId");
             if (deviceId == null || deviceId.isEmpty()) {
@@ -92,8 +98,8 @@ public final class LoungeSession {
                 store.put("deviceId", deviceId);
             }
         }
-        fetchToken();
-        initBind();
+        if (!fromStore) generateScreen();
+        connectSession(fromStore);
         String code = launch == null ? null : launch.get("pairingCode");
         if (code != null && !code.isEmpty()) registerPairingCode(code);
         poller = new Thread(this::pollLoop, "casthelper-lounge-poll");
@@ -149,11 +155,56 @@ public final class LoungeSession {
 
     // --- protocol --------------------------------------------------------------------
 
+    private void generateScreen() throws IOException {
+        LoungeHttp.Response r = http.get(GENERATE_SCREEN_ID);
+        String body = r.body == null ? "" : r.body.trim();
+        if (r.status != 200 || body.isEmpty()) throw new IOException("no screen id (HTTP " + r.status + ")");
+        String id;
+        String secret = "";
+        if (body.startsWith("{")) {
+            try {
+                Map<?, ?> m = (Map<?, ?>) Json.parse(body);
+                Object rawId = m.get("screenId");
+                Object rawSecret = m.get("screenIdSecret");
+                id = rawId instanceof String ? ((String) rawId).trim() : "";
+                secret = rawSecret instanceof String ? ((String) rawSecret).trim() : "";
+            } catch (IllegalArgumentException | ClassCastException | NullPointerException e) {
+                throw new IOException("bad screen id answer", e);
+            }
+            if (id.isEmpty()) throw new IOException("empty screen id");
+        } else {
+            id = body;
+        }
+        synchronized (this) {
+            screenId = id;
+            screenIdSecret = secret;
+        }
+        store.put(screenKey, id);
+        store.put(secretKey, secret);
+    }
+
+    private void connectSession(boolean replaceable) throws IOException {
+        try {
+            fetchToken();
+            initBind();
+        } catch (LoungeHttp.HttpStatusException e) {
+            if (!replaceable || !screenRefused(e.status)) throw e;
+            lastScreenResetMs = System.currentTimeMillis();
+            generateScreen();
+            fetchToken();
+            initBind();
+        }
+    }
+
+    private static boolean screenRefused(int status) {
+        return status == 400 || status == 401 || status == 403 || status == 404;
+    }
+
     private void fetchToken() throws IOException {
         Map<String, String> f = new LinkedHashMap<>();
-        f.put("screen_ids", screenId);
+        synchronized (this) { f.put("screen_ids", screenId); }
         LoungeHttp.Response r = http.post(GET_LOUNGE_TOKEN_BATCH, f);
-        if (r.status != 200) throw new IOException("no lounge token (HTTP " + r.status + ")");
+        if (r.status != 200) throw new LoungeHttp.HttpStatusException(r.status, r.body);
         try {
             Map<?, ?> m = (Map<?, ?>) Json.parse(r.body);
             Map<?, ?> screen = (Map<?, ?>) ((List<?>) m.get("screens")).get(0);
@@ -180,7 +231,7 @@ public final class LoungeSession {
         Map<String, String> f = new LinkedHashMap<>();
         f.put("count", "0");
         LoungeHttp.Response r = http.post(url, f);
-        if (r.status != 200) throw new LoungeHttp.HttpStatusException(r.status);
+        if (r.status != 200) throw new LoungeHttp.HttpStatusException(r.status, r.body);
         handle(new ChunkParser().feed(r.body));
         synchronized (this) {
             if (sid == null || gsessionid == null) throw new IOException("bind gave no session");
@@ -188,6 +239,26 @@ public final class LoungeSession {
     }
 
     private void registerPairingCode(String code) throws IOException {
+        LoungeHttp.Response r = postPairingCode(code);
+        if (r.status == 403 && System.currentTimeMillis() - lastScreenResetMs >= SCREEN_RESET_COOLDOWN_MS) {
+            lastScreenResetMs = System.currentTimeMillis();
+            generateScreen();
+            fetchToken();
+            initBind();
+            final LoungeHttp.Stream s = stream;
+            if (s != null) {
+                Thread closer = new Thread(() -> {
+                    try { s.close(); } catch (IOException | RuntimeException ignored) {}
+                }, "lounge-rebind-close");
+                closer.setDaemon(true);
+                closer.start();
+            }
+            r = postPairingCode(code);
+        }
+        if (r.status != 200) throw new IOException("pairing code refused (HTTP " + r.status + ")");
+    }
+
+    private LoungeHttp.Response postPairingCode(String code) throws IOException {
         Map<String, String> f = new LinkedHashMap<>();
         synchronized (this) {
             f.put("access_type", "permanent");
@@ -196,9 +267,13 @@ public final class LoungeSession {
             f.put("screen_id", screenId);
             f.put("screen_name", name);
             f.put("device_id", deviceId);
+            if (screenIdSecret != null && !screenIdSecret.isEmpty()) {
+                f.put("screenId", screenId);
+                f.put("screenIdSecret", screenIdSecret);
+                f.put("enforce_screen_id_secret_validation", "true");
+            }
         }
-        LoungeHttp.Response r = http.post(REGISTER_PAIRING_CODE, f);
-        if (r.status != 200) throw new IOException("pairing code refused (HTTP " + r.status + ")");
+        return http.post(REGISTER_PAIRING_CODE, f);
     }
 
     private void doSend(String messageName, Map<String, Object> args) throws IOException {
@@ -267,8 +342,7 @@ public final class LoungeSession {
         while (!stopped) {
             try {
                 sleeper.sleep(backoff);
-                fetchToken();
-                initBind();
+                connectSession(System.currentTimeMillis() - lastScreenResetMs >= SCREEN_RESET_COOLDOWN_MS);
                 listener.onConnected();
                 return true;
             } catch (IOException | RuntimeException e) {
@@ -304,6 +378,10 @@ public final class LoungeSession {
         p.put("cst", "m");
         p.put("mdxVersion", "2");
         p.put("loungeIdToken", token);
+        if (screenIdSecret != null && !screenIdSecret.isEmpty()) {
+            p.put("screenIdSecret", screenIdSecret);
+            p.put("enforce_screen_id_secret_validation", "true");
+        }
         p.put("VER", "8");
         p.put("v", "2");
         p.put("zx", Long.toHexString(random.nextLong()).replace("-", ""));

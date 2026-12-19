@@ -30,7 +30,7 @@ if bad:
 print('PASS manifest')
 failed = 0
 with tempfile.TemporaryDirectory(prefix='casthelper-test-') as out:
-    subprocess.run([tool('javac'), '--release', '8', '-Xlint:-options', '-cp', platform, '-d', out,
+    subprocess.run([tool('javac'), '--release', '8', '-encoding', 'UTF-8', '-Xlint:-options', '-cp', platform, '-d', out,
                     *map(str, sources)], check=True)
     for t in tests:
         name = '.'.join(t.relative_to(root / 'tests').with_suffix('').parts)

@@ -25,16 +25,44 @@ public final class LoungeSessionTest {
         final List<String> calls = Collections.synchronizedList(new ArrayList<String>());
         final List<Map<String, String>> forms = Collections.synchronizedList(new ArrayList<Map<String, String>>());
         final LinkedBlockingDeque<Object> polls = new LinkedBlockingDeque<>(); // String chunk, IOException, or Integer status
+        final java.util.concurrent.atomic.AtomicInteger generated = new java.util.concurrent.atomic.AtomicInteger();
+        boolean plainScreenId;
+        String refuseBindSecret;
+        int nextBindFailure;
         public Response get(String url) {
             calls.add("GET " + url);
-            if (url.contains("generate_screen_id")) return new Response(200, "SCREEN1");
+            if (url.contains("generate_screen_id")) {
+                int n = generated.incrementAndGet();
+                String id = n == 1 ? "SCREEN1" : "SCREEN" + n;
+                if (plainScreenId || !url.contains("enable_screen_id_secret_generation=true")) return new Response(200, id);
+                return new Response(200, "{\"screenId\":\"" + id + "\",\"screenIdSecret\":\"SEC+" + n + "/=\"}");
+            }
             return new Response(404, "");
         }
         public Response post(String url, Map<String, String> form) {
             calls.add("POST " + url);
             forms.add(form);
-            if (url.contains("get_lounge_token_batch")) return new Response(200, "{\"screens\":[{\"screenId\":\"SCREEN1\",\"loungeToken\":\"TOKEN\"}]}");
-            if (url.contains("bc/bind") && "0".equals(form.get("count"))) return new Response(200, fixture);
+            if (url.contains("get_lounge_token_batch")) {
+                String id = form.get("screen_ids");
+                return new Response(200, "{\"screens\":[{\"screenId\":\"" + id + "\",\"loungeToken\":\"TOKEN\"}]}");
+            }
+            if (url.contains("bc/bind") && "0".equals(form.get("count"))) {
+                if (nextBindFailure > 0) {
+                    int code = nextBindFailure;
+                    nextBindFailure = 0;
+                    return new Response(code, "transient failure");
+                }
+                if (refuseBindSecret != null && url.contains("screenIdSecret=" + LoungeHttp.form(Collections.singletonMap("s", refuseBindSecret)).substring(2))) {
+                    return new Response(403, "Invalid or missing screen id secret.");
+                }
+                if (!plainScreenId && !url.contains("screenIdSecret=")) {
+                    return new Response(403, "Invalid or missing screen id secret.");
+                }
+                return new Response(200, fixture);
+            }
+            if (url.contains("register_pairing_code") && !plainScreenId && !form.containsKey("screenIdSecret")) {
+                return new Response(403, "Invalid or missing screen id secret.");
+            }
             return new Response(200, "");
         }
         public Stream open(String url) throws IOException {
@@ -83,6 +111,10 @@ public final class LoungeSessionTest {
         fixture = new String(Files.readAllBytes(Paths.get("tests/casthelper/fixtures/bind-initial.txt")), StandardCharsets.UTF_8);
         freshStore();
         storedScreen();
+        legacyScreenWithoutSecretIsReplaced();
+        refusedStoredScreenIsReplacedOnce();
+        transientBindErrorKeepsStoredScreen();
+        plainTextScreenFallback();
         sending();
         pollFailureReconnects(new IOException("network down"));
         pollFailureReconnects(410);
@@ -104,13 +136,18 @@ public final class LoungeSessionTest {
         Rec rec = new Rec();
         LoungeSession s = session(http, store, rec);
         s.start("Kitchen", Collections.<String, String>emptyMap());
-        assert http.calls.get(0).startsWith("GET " + LoungeSession.BASE + "/pairing/generate_screen_id") : http.calls;
+        assert http.calls.get(0).equals("GET " + LoungeSession.BASE + "/pairing/generate_screen_id?enable_screen_id_secret_generation=true") : http.calls;
         assert http.calls.get(1).startsWith("POST " + LoungeSession.BASE + "/pairing/get_lounge_token_batch") : http.calls;
         assert http.calls.get(2).startsWith("POST " + LoungeSession.BASE + "/bc/bind?") : http.calls;
         assert http.calls.get(2).contains("loungeIdToken=TOKEN") && http.calls.get(2).contains("name=Kitchen");
+        assert http.calls.get(2).contains("screenIdSecret=SEC%2B1%2F%3D") && http.calls.get(2).contains("enforce_screen_id_secret_validation=true") : http.calls.get(2);
         assert "SCREEN1".equals(store.get("screenId"));
+        assert "SEC+1/=".equals(store.get("screenIdSecret")) : store.m;
         assert store.get("deviceId") != null;
         rec.waitFor("msg loungeStatus");
+        while (http.count("OPEN") == 0) Thread.sleep(20);
+        int openIdx = indexOf(http, "OPEN ");
+        assert http.calls.get(openIdx).contains("screenIdSecret=SEC%2B1%2F%3D") && http.calls.get(openIdx).contains("enforce_screen_id_secret_validation=true") : http.calls.get(openIdx);
         s.stop();
     }
 
@@ -118,6 +155,7 @@ public final class LoungeSessionTest {
         FakeHttp http = new FakeHttp();
         MapStore store = new MapStore();
         store.put("screenId", "SCREEN1");
+        store.put("screenIdSecret", "SEC+1/=");
         store.put("deviceId", "dev-1");
         LoungeSession s = session(http, store, new Rec());
         Map<String, String> launch = new HashMap<>();
@@ -128,6 +166,65 @@ public final class LoungeSessionTest {
         int i = indexOf(http, "register_pairing_code");
         Map<String, String> f = http.forms.get(i - (int) http.count("GET "));
         assert "PAIR9".equals(f.get("pairing_code")) && "SCREEN1".equals(f.get("screen_id")) && "dev-1".equals(f.get("device_id")) : f;
+        assert "SEC+1/=".equals(f.get("screenIdSecret")) && "SCREEN1".equals(f.get("screenId")) && "true".equals(f.get("enforce_screen_id_secret_validation")) : f;
+        s.stop();
+    }
+
+    static void legacyScreenWithoutSecretIsReplaced() throws Exception {
+        FakeHttp http = new FakeHttp();
+        MapStore store = new MapStore();
+        store.put("screenId", "LEGACY26CHARSCREENID000001");
+        store.put("deviceId", "dev-1");
+        LoungeSession s = session(http, store, new Rec());
+        s.start("Kitchen", Collections.<String, String>emptyMap());
+        assert http.count("generate_screen_id") == 1 : http.calls;
+        assert "SCREEN1".equals(store.get("screenId")) && "SEC+1/=".equals(store.get("screenIdSecret")) : store.m;
+        assert "dev-1".equals(store.get("deviceId")) : store.m;
+        s.stop();
+    }
+
+    static void refusedStoredScreenIsReplacedOnce() throws Exception {
+        FakeHttp http = new FakeHttp();
+        http.refuseBindSecret = "STALE_SECRET";
+        MapStore store = new MapStore();
+        store.put("screenId", "STALE_SCREEN");
+        store.put("screenIdSecret", "STALE_SECRET");
+        store.put("deviceId", "dev-1");
+        LoungeSession s = session(http, store, new Rec());
+        s.start("Kitchen", Collections.<String, String>emptyMap());
+        assert http.count("generate_screen_id") == 1 : http.calls;
+        assert "SCREEN1".equals(store.get("screenId")) && "SEC+1/=".equals(store.get("screenIdSecret")) : store.m;
+        s.stop();
+    }
+
+    static void transientBindErrorKeepsStoredScreen() throws Exception {
+        FakeHttp http = new FakeHttp();
+        http.nextBindFailure = 503;
+        MapStore store = new MapStore();
+        store.put("screenId", "KEEP_SCREEN");
+        store.put("screenIdSecret", "KEEP_SECRET");
+        store.put("deviceId", "dev-1");
+        LoungeSession s = session(http, store, new Rec());
+        try {
+            s.start("Kitchen", Collections.<String, String>emptyMap());
+            throw new AssertionError("expected 503 to fail start");
+        } catch (LoungeHttp.HttpStatusException expected) {
+            assert expected.status == 503 : expected.status;
+        } finally {
+            s.stop();
+        }
+        assert http.count("generate_screen_id") == 0 : http.calls;
+        assert "KEEP_SCREEN".equals(store.get("screenId")) && "KEEP_SECRET".equals(store.get("screenIdSecret")) : store.m;
+    }
+
+    static void plainTextScreenFallback() throws Exception {
+        FakeHttp http = new FakeHttp();
+        http.plainScreenId = true;
+        MapStore store = new MapStore();
+        LoungeSession s = session(http, store, new Rec());
+        s.start("Kitchen", Collections.<String, String>emptyMap());
+        assert "SCREEN1".equals(store.get("screenId")) && "".equals(store.get("screenIdSecret")) : store.m;
+        assert !http.calls.get(2).contains("screenIdSecret=") : http.calls.get(2);
         s.stop();
     }
 
@@ -157,6 +254,7 @@ public final class LoungeSessionTest {
         assert "0".equals(sent.get(0).get("ofs")) && "1".equals(sent.get(1).get("ofs")) : sent;
         assert "1".equals(sent.get(0).get("count"));
         assert urls.get(0).contains("SID=SID0000000000001") && urls.get(0).contains("gsessionid=GSESSION000000000000000000001") : urls.get(0);
+        assert urls.get(0).contains("screenIdSecret=SEC%2B1%2F%3D") : urls.get(0);
         s.stop();
     }
 
@@ -207,7 +305,7 @@ public final class LoungeSessionTest {
         s.setSleeper(ms -> {});
         s.start("Kitchen", Collections.<String, String>emptyMap());
         assert http.calls.get(2).contains("theme=m") : http.calls.get(2);
-        assert "SCREEN1".equals(store.get("screenIdMusic")) && store.get("screenId") == null : store.m;
+        assert "SCREEN1".equals(store.get("screenIdMusic")) && "SEC+1/=".equals(store.get("screenIdMusicSecret")) && store.get("screenId") == null : store.m;
         s.stop();
     }
 

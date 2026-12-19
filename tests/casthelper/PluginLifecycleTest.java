@@ -92,7 +92,10 @@ public final class PluginLifecycleTest {
         final java.util.concurrent.atomic.AtomicInteger screens = new java.util.concurrent.atomic.AtomicInteger();
         final List<String> binds = Collections.synchronizedList(new ArrayList<String>());
         final List<Map<String, String>> pairings = Collections.synchronizedList(new ArrayList<Map<String, String>>());
-        public Response get(String url) { return new Response(200, "SCREEN" + screens.incrementAndGet()); }
+        public Response get(String url) {
+            int n = screens.incrementAndGet();
+            return new Response(200, "{\"screenId\":\"SCREEN" + n + "\",\"screenIdSecret\":\"SECRET+" + n + "=\"}");
+        }
         public Response post(String url, Map<String, String> form) {
             if (url.contains("get_lounge_token_batch")) {
                 CountDownLatch gate = tokenGate;
@@ -141,8 +144,10 @@ public final class PluginLifecycleTest {
         s.put("idleMinutes", 10L);
         s.put("uuid", "");
         s.put("screenId", "");
+        s.put("screenIdSecret", "");
         s.put("deviceId", "");
         s.put("screenIdMusic", "");
+        s.put("screenIdMusicSecret", "");
         return s;
     }
 
@@ -234,7 +239,7 @@ public final class PluginLifecycleTest {
         p.stop();
     }
 
-    /** A DIAL launch from the music app (theme=m) pairs with the music screen, not the video one. */
+    /** A DIAL launch from the music app (theme=m or topic=music) pairs with the music screen, not the video one. */
     static void musicLaunchPairsTheMusicScreen() throws Exception {
         Host host = new Host();
         FakeLounge lounge = new FakeLounge(false);
@@ -242,14 +247,22 @@ public final class PluginLifecycleTest {
         p.start(host, settings());
         for (int i = 0; i < 100 && (host.saved == null || str(host.saved.get("screenId")).isEmpty() || str(host.saved.get("screenIdMusic")).isEmpty()); i++) Thread.sleep(50);
         assert !str(host.saved.get("screenIdMusic")).isEmpty() : "no music screen: " + host.saved;
+        assert !str(host.saved.get("screenIdMusicSecret")).isEmpty() : "no music screen secret: " + host.saved;
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + p.httpPort() + casthelper.dial.Dial.APP_PATH).openConnection();
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.getOutputStream().write("pairingCode=P1&theme=m".getBytes("UTF-8"));
         assert c.getResponseCode() == 201;
-        for (int i = 0; i < 40 && lounge.pairings.isEmpty(); i++) Thread.sleep(50);
-        assert lounge.pairings.size() == 1 : lounge.pairings;
+        java.net.HttpURLConnection c2 = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + p.httpPort() + casthelper.dial.Dial.APP_PATH).openConnection();
+        c2.setRequestMethod("POST");
+        c2.setDoOutput(true);
+        c2.getOutputStream().write("pairingCode=P2&theme=cl&topic=music".getBytes("UTF-8"));
+        assert c2.getResponseCode() == 201;
+        for (int i = 0; i < 40 && lounge.pairings.size() < 2; i++) Thread.sleep(50);
+        assert lounge.pairings.size() == 2 : lounge.pairings;
         assert host.saved.get("screenIdMusic").equals(lounge.pairings.get(0).get("screen_id")) : lounge.pairings + " vs " + host.saved;
+        assert host.saved.get("screenIdMusic").equals(lounge.pairings.get(1).get("screen_id")) : lounge.pairings + " vs " + host.saved;
+        assert host.saved.get("screenIdMusicSecret").equals(lounge.pairings.get(1).get("screenIdSecret")) : lounge.pairings + " vs " + host.saved;
         p.stop();
     }
 
@@ -308,6 +321,7 @@ public final class PluginLifecycleTest {
         assert !leaderUuid.equals(f.uuid()) : "the follower kept the leader's display ID";
         for (int i = 0; i < 60 && str(follower.saved.get("screenId")).equals(str(leaderSettings.get("screenId"))); i++) Thread.sleep(50);
         assert !str(follower.saved.get("screenId")).equals(str(leaderSettings.get("screenId"))) : "the follower kept the leader's screen ID";
+        assert !str(follower.saved.get("screenIdSecret")).equals(str(leaderSettings.get("screenIdSecret"))) : "the follower kept the leader's screen secret";
         f.stop();
     }
 

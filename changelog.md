@@ -1,4 +1,6 @@
 # 0.3.8
+- fixes casting refused with HTTP 403 ("invalid or missing screen id secret"): screens now get and send the secret the sender service requires, and old screen IDs are replaced automatically (thanks robot00f)
+- music app launches marked topic=music go to the music screen
 - the cast list shows the kiosk's name even when it is learned late or changed in settings
 - new setting: maximum video quality, per kiosk (default 480p). Lower it if video stutters on this kiosk
 

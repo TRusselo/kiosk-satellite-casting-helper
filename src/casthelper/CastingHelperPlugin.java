@@ -130,7 +130,9 @@ public final class CastingHelperPlugin implements KioskPlugin {
             uuid = UUID.randomUUID().toString();
             settings.put("uuid", uuid);
             settings.put("screenId", "");
+            settings.put("screenIdSecret", "");
             settings.put("screenIdMusic", "");
+            settings.put("screenIdMusicSecret", "");
             settings.put("deviceId", "");
             host.saveSettings(new HashMap<>(settings));
         }
@@ -323,7 +325,7 @@ public final class CastingHelperPlugin implements KioskPlugin {
     private final Dial.Launcher launcher = new Dial.Launcher() {
         @Override public void launch(Map<String, String> params) {
             String code = params.get("pairingCode");
-            String theme = "m".equals(params.get("theme")) ? "m" : "cl";
+            String theme = "m".equals(params.get("theme")) || "music".equals(params.get("topic")) ? "m" : "cl";
             LoungeSession l = lounges.get(theme);
             if (l == null) { if (code != null) pendingPairingCodes.put(theme, code); return; }
             try {

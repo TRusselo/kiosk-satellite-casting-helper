@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "casting-helper",
   "name": "Casting Helper",
-  "version": "0.3.0",
+  "version": "0.3.8",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.11.25",
   "entryClass": "casthelper.CastingHelperPlugin",
@@ -78,6 +78,14 @@
       "description": "Created automatically. Clear it to make phones see this kiosk as a new display."
     },
     {
+      "key": "screenIdSecret",
+      "type": "string",
+      "title": "Video screen secret",
+      "default": "",
+      "group": "Advanced",
+      "description": "Created automatically with the video screen ID."
+    },
+    {
       "key": "deviceId",
       "type": "string",
       "title": "Sender device ID",
@@ -92,6 +100,14 @@
       "default": "",
       "group": "Advanced",
       "description": "Created automatically. Clear it to make phones see this kiosk as a new display."
+    },
+    {
+      "key": "screenIdMusicSecret",
+      "type": "string",
+      "title": "Music screen secret",
+      "default": "",
+      "group": "Advanced",
+      "description": "Created automatically with the music screen ID."
     }
   ],
   "commands": []

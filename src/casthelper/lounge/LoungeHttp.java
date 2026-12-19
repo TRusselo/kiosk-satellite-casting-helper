@@ -29,7 +29,13 @@ public interface LoungeHttp {
 
     final class HttpStatusException extends IOException {
         public final int status;
-        public HttpStatusException(int status) { super("HTTP " + status); this.status = status; }
+        public final String body;
+        public HttpStatusException(int status) { this(status, ""); }
+        public HttpStatusException(int status, String body) {
+            super("HTTP " + status);
+            this.status = status;
+            this.body = body == null ? "" : body;
+        }
     }
 
     Response get(String url) throws IOException;
