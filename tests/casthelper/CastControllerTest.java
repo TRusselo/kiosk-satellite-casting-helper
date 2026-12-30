@@ -242,7 +242,16 @@ public final class CastControllerTest {
         long before = r.count("postpone");
         for (int i = 0; i < 30; i++) { r.now += 2000; c.tick(); } // 60 s
         long n = r.count("postpone") - before;
-        assert n == 2 : "postponed " + n + " times in 60 s";
+        assert n >= 2 : "postponed " + n + " times in 60 s";
+        // Kiosk Satellite allows short idle timeouts (10 s here): the gap between resets must stay well under one.
+        long last = r.now, seen = r.count("postpone"), widest = 0;
+        for (int i = 0; i < 30; i++) {
+            r.now += 2000;
+            c.tick();
+            if (r.count("postpone") > seen) { seen = r.count("postpone"); widest = Math.max(widest, r.now - last); last = r.now; }
+        }
+        widest = Math.max(widest, r.now - last);
+        assert widest <= 5000 : "the screensaver could start: " + widest + " ms between resets";
     }
 
     static void idleEnd() {
@@ -369,7 +378,7 @@ public final class CastControllerTest {
         d.onLoungeMessage(msg("setPlaylist", "videoId", "aaaaaaaaaaa", "videoIds", "aaaaaaaaaaa"), true);
         d.onPlayerState(1, 0, 100);
         for (int i = 0; i < 30; i++) { v.now += 2000; d.tick(); }
-        assert v.count("postpone") == 2 : "setting off: music should hold it off like video";
+        assert v.count("postpone") >= 2 : "setting off: music should hold it off like video";
         d.onScreensaver(true);
         assert v.count("pause") == 1;
     }

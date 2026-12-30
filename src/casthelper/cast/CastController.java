@@ -35,7 +35,7 @@ public final class CastController {
 
     // Lounge player states.
     static final int LOADING = 3, PLAYING = 1, PAUSED = 2, IDLE = -1;
-    private static final long POSTPONE_MS = 30_000;
+    private static final long POSTPONE_MS = 4_000; // under any sensible idle timeout: plugins cannot hold the screensaver off
     private static final long OWN_VOLUME_MS = 1_000;
 
     private final Player player;

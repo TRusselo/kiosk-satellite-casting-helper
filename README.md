@@ -1,6 +1,6 @@
 # Kiosk Satellite – Casting Helper 🤷
 
-**Current version: 0.3.8** ([changelog](changelog.md))
+**Current version: 0.3.9** ([changelog](changelog.md))
 
 - **Y**our kiosk becomes discoverable as a casting destination.
 - **O**pen up new possibilities for remote media playback.

@@ -1,3 +1,6 @@
+# 0.3.9
+- the screensaver no longer flashes on during a cast when its idle timeout is 30 seconds or less
+
 # 0.3.8
 - fixes casting refused with HTTP 403 ("invalid or missing screen id secret"): screens now get and send the secret the sender service requires, and old screen IDs are replaced automatically (thanks robot00f)
 - music app launches marked topic=music go to the music screen
